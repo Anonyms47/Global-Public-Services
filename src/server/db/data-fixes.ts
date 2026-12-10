@@ -27,6 +27,8 @@ export interface ProductFix {
   description?: string;
   /** Tâche ajoutée à la fiche (visible dans les alertes du Comptoir). */
   task?: string;
+  /** Garantie propre à l'article, écrite seulement si la fiche n'en a pas encore. */
+  warranty?: string;
 }
 export interface DataFix {
   id: string;
@@ -34,6 +36,8 @@ export interface DataFix {
 }
 
 const fromPoster = "selon l'affiche du fabricant";
+
+const astechWarranty = "12 mois";
 
 export const DATA_FIXES: DataFix[] = [
   {
@@ -116,6 +120,15 @@ export const DATA_FIXES: DataFix[] = [
       },
     ],
   },
+  {
+    // Garantie confirmée par GPS le 10/12/2026.
+    id: "2026-12-10-garantie-astech",
+    products: [
+      { slug: "astech-iris-60-128-go", expectName: "Astech Iris 60 — 128 Go", warranty: astechWarranty },
+      { slug: "astech-s21-64-go", expectName: "Astech S21 — 64 Go", warranty: astechWarranty },
+      { slug: "astech-neo-40-128-go", expectName: "Astech Neo 40 — 128 Go", warranty: astechWarranty },
+    ],
+  },
 ];
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
@@ -136,9 +149,10 @@ export async function applyDataFixes(db: Db, fixes: DataFix[] = DATA_FIXES) {
         description: string;
         brand: string;
         model: string;
+        warranty: string;
         internal: { tasks?: string[] } | null;
       }>(
-        "select id, name, specs, description, brand, model, internal from products where slug = $1 and not is_demo and deleted_at is null",
+        "select id, name, specs, description, brand, model, warranty, internal from products where slug = $1 and not is_demo and deleted_at is null",
         [f.slug],
       );
       if (!p) {
@@ -176,6 +190,7 @@ export async function applyDataFixes(db: Db, fixes: DataFix[] = DATA_FIXES) {
         `update products set
            name = $2, slug = $3, brand = $4, model = $5, specs = $6, description = $7,
            internal = coalesce(internal, '{}'::jsonb) || jsonb_build_object('tasks', $8::jsonb),
+           warranty = $9,
            updated_at = now()
          where id = $1`,
         [
@@ -187,6 +202,7 @@ export async function applyDataFixes(db: Db, fixes: DataFix[] = DATA_FIXES) {
           JSON.stringify(f.specs && !(p.specs ?? []).length ? f.specs : (p.specs ?? [])),
           f.description && !p.description.trim() ? f.description : p.description,
           JSON.stringify(tasks),
+          f.warranty && !(p.warranty ?? "").trim() ? f.warranty : (p.warranty ?? ""),
         ],
       );
       report[f.slug] = slug !== f.slug ? `corrigée → ${slug}` : "corrigée";
