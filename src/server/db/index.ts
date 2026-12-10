@@ -1,6 +1,7 @@
 import { openDb, type Db } from "./client";
 import { ensureBaseSettings } from "../domain/settings";
 import { addLateDemoProducts, refreshDemoImages, seedDemo } from "../demo/seed";
+import { applyDataFixes } from "./data-fixes";
 
 export type { Db };
 
@@ -37,6 +38,8 @@ async function init(): Promise<Db> {
   await db.tx(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(4747000)");
     await ensureBaseSettings(tx);
+    // Corrections ponctuelles du catalogue réel (une seule fois chacune).
+    if (!isDemoMode()) await applyDataFixes(tx);
     if (isDemoMode()) {
       await seedDemo(tx, { onlyIfEmpty: true });
       await refreshDemoImages(tx);
