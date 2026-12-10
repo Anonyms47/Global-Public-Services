@@ -40,10 +40,14 @@ describe("corrections ponctuelles du catalogue", () => {
     });
     expect(iris?.specs.length).toBe(2);
     expect(iris?.description).toMatch(/Iris 60/);
+    // Garantie confirmée par GPS, ajoutée par la seconde correction.
+    expect(
+      (await db.one<{ warranty: string }>("select warranty from products where id = 'fx-iris'"))?.warranty,
+    ).toMatch(/^12 mois/);
     expect(await productSlugRedirect(db, "astech-iris-128-go")).toBe("astech-iris-60-128-go");
     expect(
       (await db.one<{ n: number }>("select count(*)::int n from product_versions where product_id = 'fx-iris'"))?.n,
-    ).toBe(1);
+    ).toBe(2); // une version par correction appliquée (nom puis garantie)
     // Prix inchangé.
     expect(await db.one<{ price: number }>("select price from variants where product_id = 'fx-iris'")).toEqual(
       priceBefore,
